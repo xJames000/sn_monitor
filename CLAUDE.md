@@ -44,6 +44,9 @@ another host, the bots' `NEWS_FEED_URL` must be changed** (same token).
 - `Important_news_HOOK_URL` (`IMPORTANT_NEWS_HOOK_URL`): news the judge calls important + all of const's posts, with
   the news check and the market reaction (6 Nov, user's call). `NEWS_WEB_HOOK_URL`: the rest, WITHOUT news check and
   market reaction (`NewsMonitor._send` routes by the verdict). The bots' feed is unchanged.
+- `OPEN_NEWS_HOOK_URL` (10 Dec, user's call): posts saying mining is open NOW are ALSO copied there (no news check). The
+  judge answers `mining_open` in the same request (SCHEMA field; keyword fallback `judge.MINING_OPEN`, not replies /
+  later / testnet). Tested: gpt-6.1-sol 9/9, rules 9/9, gemini-flash-lite 8/9 (its answer counts only when important).
 
 ## Chain updates channel
 - `CHAIN_UPDATE_HOOK_URL` (the user's .env spells it `Chain_Update_Hook_URL`; any case works, old name

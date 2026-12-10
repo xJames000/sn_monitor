@@ -77,6 +77,12 @@ NOT important, however it is worded:
 - reminders, recaps, summaries of known facts, re-shares of older posts, events, AMAs, spaces, podcasts, hiring, memes
 
 If the shared X post is older than a few hours, the market already knows it: not important.
+
+Separately from importance, answer mining_open: true when the post announces that mining on this subnet is open NOW —
+miners can register and start mining today ("mining is open", "mining is live", "open for miners", "miners can now
+join", the subnet's mainnet is live for miners). false when mining opens later, is delayed or paused, is on testnet only,
+the post is about one miner, payouts, scores or rules, or it is a reply answering someone's question ("yes, mining
+is live") rather than an announcement.
 Answer with the category ("none" when it is not important) and a reason of at most 15 words."""
 
 SCHEMA = {
@@ -85,8 +91,9 @@ SCHEMA = {
         "important": {"type": "boolean"},
         "category": {"type": "string", "enum": CATEGORIES},
         "reason": {"type": "string"},
+        "mining_open": {"type": "boolean"},
     },
-    "required": ["important", "category", "reason"],
+    "required": ["important", "category", "reason", "mining_open"],
     "additionalProperties": False,
 }
 
@@ -128,6 +135,12 @@ NOT_YET = re.compile(r"\b(testnet|coming soon|soon™?|in preparation|preparing|
                      r"|next (?:week|month)|tomorrow|competition|challenges?|leaderboard)\b", re.I)
 # the subnet itself changing course is news the moment the team says it, details later or not (5 Nov, SN11 TrajectoryRL:
 # "We're design a new direction of trajrl, new IM will be announced tomorrow" → +4% in 5 min, +6.5% in 15) — before NOT_YET
+# mining open now (→ #open_news): "Mining is open on NOAH", "Soren (SN84) — Mining is open", "open for miners"
+MINING_OPEN = re.compile(r"\b(?:mining|miner registrations?)\s+(?:is|are)\s+(?:now\s+)?(?:open|live)\b|\bmining\s+is\s+open\b|"
+                         r"\bopen(?:ed)?\s+(?:for|to)\s+(?:mining|miners)\b|\bminers?\s+can\s+(?:now\s+)?(?:register|join|start)\b|"
+                         r"\b(?:—|-|:)\s*mining\s+(?:is\s+)?open\b", re.I)
+REPLY_START = re.compile(r"\s*(?:@\w+\s+)*(?:yes|yeah|yep|no|nope|hey|hi|hello|sure|correct|right)\b", re.I)   # an answer
+MINING_LATER = re.compile(r"\b(delay(?:ed)?|postpone|paused?|soon|tomorrow|next week|will open|testnet|not yet)\b", re.I)
 PIVOT = re.compile(r"\b(new direction|pivot(?:ing|ed|s)?|new (?:incentive mechanism|IM)|relaunch(?:ing|ed|es)?)\b", re.I)
 
 
@@ -138,6 +151,7 @@ class Verdict:
     reason: str
     by: str              # "ai" | "rules"
     model: str = field(default="", compare=False)   # the AI model whose answer this is
+    mining_open: bool = False    # the post says mining on the subnet is open now (→ #open_news, the user's channel, 10 Dec)
 
     def event(self) -> dict:
         return {"important": self.important, "category": self.category, "why": self.reason, "judge": self.by}
@@ -151,6 +165,14 @@ def _answer(task: asyncio.Task) -> Verdict | None:
 
 
 def rules(text: str, tweet_age_s: float | None = None) -> Verdict:
+    """Keyword rules (when the AI does not answer in time); mining open: said so, and nothing says later / delayed."""
+    v = _rules(text, tweet_age_s)
+    v.mining_open = (bool(MINING_OPEN.search(text or "")) and not MINING_LATER.search(text or "")
+                     and not REPLY_START.match(text or ""))
+    return v
+
+
+def _rules(text: str, tweet_age_s: float | None = None) -> Verdict:
     """Keyword rules: a post counts only when it names a category and is not a reply, a reminder or old news."""
     if tweet_age_s is not None and tweet_age_s > 3 * 3600:
         return Verdict(False, "none", f"the shared X post is {tweet_age_s / 3600:.0f} h old", "rules")
@@ -310,7 +332,7 @@ class NewsJudge:
     def _verdict(answer: str, by: str = "ai") -> Verdict:
         data = json.loads(answer)
         important = bool(data["important"]) and data["category"] != "none"
-        return Verdict(important, data["category"], str(data["reason"])[:160], by)
+        return Verdict(important, data["category"], str(data["reason"])[:160], by, mining_open=bool(data.get("mining_open")))
 
     async def _ask_openrouter(self, subnet: str, text: str, tweet_text: str, tweet_age_s: float | None,
                               model: str = "") -> Verdict:

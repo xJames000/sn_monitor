@@ -686,6 +686,44 @@ def test_important_news_goes_to_its_own_channel_and_the_rest_comes_without_check
     asyncio.run(go())
 
 
+def test_a_mining_open_post_is_also_copied_to_the_open_news_channel_without_the_news_check():
+    # the user's channel, 10 Dec (OPEN_NEWS_HOOK_URL)
+    from snmon.judge import Verdict
+
+    class Hook:
+        def __init__(self):
+            self.sent = []
+
+        async def send(self, payload):
+            self.sent.append(payload)
+            return str(len(self.sent))
+
+        def edit_later(self, *a, **k):
+            pass
+
+    async def go():
+        m = nm()
+        m.discord, m.important_discord, m.open_discord = Hook(), Hook(), Hook()
+
+        async def reaction(card):
+            pass
+        m._reaction = reaction
+
+        def card(title):
+            return {"content": "\u200b\n" + title, "embeds": [{"title": title, "fields": [
+                {"name": "Price at post", "value": "1 τ"}, {"name": "News check (AI)", "value": "x"}]}]}
+        await m._send(card("SN82 Noah: Mining is open"), 82, 1_000_000, Verdict(False, "none", "recruiting", "ai", mining_open=True))
+        await m._send(card("SN19: weekly scores"), 19, 1_000_000, Verdict(False, "none", "routine", "ai"))
+        await m._send(card("SN116: mainnet live"), 116, 1_000_000, Verdict(True, "launch", "live", "ai", mining_open=True))
+        assert [p["embeds"][0]["title"] for p in m.discord.sent] == ["SN82 Noah: Mining is open", "SN19: weekly scores"]
+        opened = m.open_discord.sent
+        assert [p["embeds"][0]["title"] for p in opened] == ["SN82 Noah: Mining is open", "SN116: mainnet live"]
+        assert opened[0]["content"].startswith("\u200b\n⛏️ **Mining open** · SN82 Noah")
+        assert all([f["name"] for f in p["embeds"][0]["fields"]] == ["Price at post"] for p in opened)   # no news check
+        assert m.important_discord.sent[0]["embeds"][0]["fields"][1]["name"] == "News check (AI)"      # left as it was
+    asyncio.run(go())
+
+
 if __name__ == "__main__":
     n = 0
     for name, fn in list(globals().items()):

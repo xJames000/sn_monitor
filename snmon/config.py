@@ -155,6 +155,7 @@ class Config:
     buy_webhook_url: str          # BUY_HOOK_URL — buybacks, exchange buys (empty: chain channel)
     announced_webhook_url: str    # ONLY_ANNOUNCED_HOOK_URL — announced, not done yet (empty: not posted twice)
     important_news_webhook_url: str   # IMPORTANT_NEWS_HOOK_URL — important news (empty: all news in the news channel)
+    open_news_webhook_url: str    # OPEN_NEWS_HOOK_URL — 'mining is open' posts, copied there (empty: off)
     news_webhook_url: str
     news_discord_token: str
     news_guild: str
@@ -259,6 +260,8 @@ def load() -> Config:
         # news judged important (and const's posts) in their own channel; the news channel keeps the rest, without the
         # news check and market reaction (6 Nov, the user's call; the .env names it Important_news_HOOK_URL)
         important_news_webhook_url=_env_any("IMPORTANT_NEWS_HOOK_URL"),
+        # posts saying mining on a subnet is open now: also copied there (10 Dec, the user's channel)
+        open_news_webhook_url=_env_any("OPEN_NEWS_HOOK_URL"),
         news_webhook_url=news_webhook,
         news_discord_token=(os.getenv("NEWS_DISCORD_TOKEN") or "").strip().strip('"'),
         news_guild=(os.getenv("NEWS_GUILD_ID") or "").strip(),

@@ -115,6 +115,8 @@ class App:
             self.news.dm_log = DmLog()           # every DM of the account, kept in data/dms.jsonl (./dms.sh)
             if cfg.important_news_webhook_url:   # important news apart; the news channel keeps the rest (6 Nov)
                 self.news.important_discord = self._hook(cfg.important_news_webhook_url)
+            if getattr(cfg, "open_news_webhook_url", ""):   # "mining is open" posts copied there too (10 Dec)
+                self.news.open_discord = self._hook(cfg.open_news_webhook_url)
             self.news.const_ids = set(cfg.news_const_discord_ids)
             self.news.const_chat = set(cfg.news_const_chat_netuids)
             self.news.const_x = {h.lower() for h in cfg.news_x_accounts}
@@ -709,6 +711,13 @@ class App:
                                     "📢 announcements · 🐦 X posts · 📰 team updates. Important news has its own channel."),
                     "color": 0x5865F2,
                 }], "allowed_mentions": {"parse": []}})
+                if self.news.open_discord is not None and not self._recent_start("last_start_open"):
+                    await self.news.open_discord.send({"embeds": [{
+                        "title": "⛏️ Mining open news is live",
+                        "description": ("Posts here: every subnet post (Discord, X, its founders) that says **mining is open "
+                                        "now** — miners can register and start mining today. Read by the news AI with each "
+                                        "post; mining that opens later, is delayed or is testnet only is not posted."),
+                        "color": 0x22C55E}], "allowed_mentions": {"parse": []}})
                 await self.news.important_discord.send({"embeds": [{
                     "title": "🔥 Important news is live",
                     "description": ("Posts here: only news judged **important** — a launch live now, funding, revenue or "

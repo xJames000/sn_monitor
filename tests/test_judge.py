@@ -98,6 +98,19 @@ def test_the_keyword_rules_on_real_posts():
     assert rules("@crabby a new direction? when?").important is False                  # a reply
 
 
+def test_mining_open_now_is_flagged_for_the_open_news_channel():
+    # the user's channel, 10 Dec: "Mining is open on NOAH, Subnet 82", "Soren (SN84) — Mining is open"
+    from snmon.judge import SCHEMA, SYSTEM
+    assert "mining_open" in SCHEMA["required"] and "answer mining_open: true when" in SYSTEM
+    v = NewsJudge._verdict(json.dumps({"important": False, "category": "none", "reason": "recruiting", "mining_open": True}))
+    assert v.mining_open and not v.important
+    assert rules("Mining is open on NOAH, Subnet 82.").mining_open
+    assert rules("📢 Soren (SN84) — Mining is open. Miners can register now").mining_open
+    assert not rules("Mining opening delayed: we will open mining next week").mining_open
+    assert not rules("Hey, yes mining is live. And no, that one isn't a miner").mining_open      # a reply
+    assert not rules("Our testnet is open for miners — mainnet comes in two weeks").mining_open
+
+
 def test_the_subnet_changing_course_is_important():
     from snmon.judge import CATEGORIES, SYSTEM
     assert "pivot" in CATEGORIES and "- pivot: the team says the subnet ITSELF changes course" in SYSTEM

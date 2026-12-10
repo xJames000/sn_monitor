@@ -132,6 +132,7 @@ class NewsMonitor:
         # important news in its own channel (Important_news_HOOK_URL, the user's split, 6 Nov): set → the news channel
         # gets only the rest, without the news check and the market reaction
         self.important_discord = None
+        self.open_discord = None         # mining open news (OPEN_NEWS_HOOK_URL, the user's channel, 10 Dec): a copy there
         self.sent_to: list = []          # the channel of each card, last 50 (tests, dry runs)
         self.meta = meta
         self.price_now = price_now
@@ -629,6 +630,21 @@ class NewsMonitor:
               if msg_id else fmt.red("    ↳ news card failed to post"))
         if msg_id and p0:
             asyncio.create_task(self._reaction(Card(netuid, msg_id, payload, p0, time.time(), hook)))
+        if self.open_discord is not None and verdict is not None and getattr(verdict, "mining_open", False):
+            await self._send_open(payload)
+
+    async def _send_open(self, payload: dict) -> None:
+        """A copy of a "mining is open" post in the open-news channel: the post itself, without the news check."""
+        embeds = [dict(e) for e in payload.get("embeds", [])]
+        if embeds:
+            embeds[0]["fields"] = [f for f in embeds[0].get("fields") or [] if not f.get("name", "").startswith("News check")]
+        lines = (payload.get("content") or "").split("\n")
+        at = next((i for i, ln in enumerate(lines) if ln.replace("\u200b", "").strip()), 0)
+        if lines:
+            lines[at] = "⛏️ **Mining open** · " + lines[at].replace("\u200b", "").lstrip()
+        msg_id = await self.open_discord.send({**payload, "content": "\n".join(lines), "embeds": embeds})
+        print(fmt.dim(f"{datetime.now().strftime('%H:%M:%S.%f')[:-3]}    ↳ also in the open-news channel (mining open)"
+                      + ("" if msg_id else " — failed")))
 
     async def _reaction(self, card: Card) -> None:
         """Edit the card at +5m / +15m / +1h with how the price moved since the post."""
