@@ -206,7 +206,13 @@ class App:
             log.error("news feed could not open port %d: %s", self.cfg.news_feed_port, e)
             return
         self.news_feed = self.news.news_feed = feed
+        feed.accounts = self._x_accounts_map      # the bots read them at /accounts (a repost of @TPN_Labs → SN65)
         print(f"  {fmt.dim('news feed')}  trading bots read the news on port {self.cfg.news_feed_port} (token required)")
+
+    def _x_accounts_map(self) -> dict[str, list[int]]:
+        """Every subnet's own X account and its founders' → their subnets (empty until the X watch has started)."""
+        acc = getattr(self.news, "_x_accounts", None) if self.news else None
+        return {h: sorted(ns) for h, (_, ns) in acc.accounts().items()} if acc is not None else {}
 
     def _hook(self, url: str) -> Discord:
         """One Discord client per distinct webhook, so things posting to the same channel share its rate limit."""

@@ -1123,6 +1123,15 @@ class NewsMonitor:
         handles = {(t.get("author") or {}).get("screen_name", "").lower()}
         handles |= {x.lower() for x in re.findall(r"@(\w+)", text)}
         handles |= {((t.get("quote") or {}).get("author") or {}).get("screen_name", "").lower()}
+        # a known subnet account (or a founder's) it reposts, quotes, mentions or replies to — the subnet's (11 Dec:
+        # const reposted SN65's @TPN_Labs, "How we uncensored @deepseek_ai V3.2", and no subnet was found)
+        if self._x_accounts is not None and hasattr(self._x_accounts, "accounts"):
+            rt = t.get("replying_to")
+            near = handles | {((rt.get("screen_name") if isinstance(rt, dict) else str(rt or "")) or "").lower()}
+            known = self._x_accounts.accounts()
+            own = {n for h in near if h in known and len(known[h][1]) == 1 for n in known[h][1]}
+            if len(own) == 1:
+                return own.pop()
         for n, info in self.meta.subnets.items():
             name = re.sub(r"[^a-z0-9]", "", (info.name or "").lower())
             if n and len(name) >= 4 and any(name in h for h in handles if h):

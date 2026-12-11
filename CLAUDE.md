@@ -84,6 +84,9 @@ another host, the bots' `NEWS_FEED_URL` must be changed** (same token).
   kept when the bio has a role word (founder, CEO, CTO, owner, building …) AND names the subnet (@account, SN71, name,
   same website) — `xsubnets.founder_of`, ≤3 a subnet, profiles re-read weekly, half the looks of an official account,
   posts sent as `x_subnet` (AI-judged). `NEWS_X_FOUNDER_HANDLES` adds by hand (default 71:gavinzaentz).
+  A post reposting / quoting / mentioning / replying to a known subnet account (or founder) is that subnet's (`_x_subnet`),
+  and the bots get the list at `GET /accounts` (feed server, same token; the trader reads it every 10 min) — 11 Dec:
+  fxtwitter says "User not found" for SN65's @TPN_Labs profile, const reposted it, nothing matched.
   A team's account (@MacrocosmosAI = SN1, SN9, SN13) → the subnet the post names, ordinary word or not ("IOTA" → SN9;
   4 Nov a bot bought SN1 for it). Same rule in the trader (`match.named_among`) and when const quotes / replies to it.
 - Subnet sales: X search with that login (`acquisition_loop`, every 6 s, ~12 s index lag): a post that says "acquired"

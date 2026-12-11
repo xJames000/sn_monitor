@@ -724,6 +724,50 @@ def test_a_mining_open_post_is_also_copied_to_the_open_news_channel_without_the_
     asyncio.run(go())
 
 
+def test_a_post_reposting_or_quoting_a_known_subnet_account_is_that_subnets():
+    # 11 Dec: const reposted SN65's @TPN_Labs ("How we uncensored @deepseek_ai V3.2") — no subnet was found
+    from snmon.meta import SubnetInfo
+    m = nm()
+    m.meta.subnets = {65: SubnetInfo(65, "True Performance Network", "", 9000, 1, None, None),
+                      64: SubnetInfo(64, "Chutes", "", 9000, 1, None, None)}
+
+    class Accounts:
+        def accounts(self):
+            return {"tpn_labs": ("TPN_Labs", {65}), "chutes_ai": ("chutes_ai", {64}), "b1m_ai": ("b1m_ai", {105}),
+                    "macrocosmosai": ("MacrocosmosAI", {1, 9})}
+    m._x_accounts = Accounts()
+    repost = {"id": "1", "author": {"screen_name": "TPN_Labs"}, "reposted_by": {"screen_name": "const_reborn"},
+              "text": "How we uncensored @deepseek_ai V3.2. Removing a model's built-in refusals used to mean …"}
+    assert m._x_subnet(repost) == 65
+    quote = {"id": "2", "author": {"screen_name": "const_reborn"}, "text": "great work",
+             "quote": {"author": {"screen_name": "chutes_ai"}, "text": "we shipped v2"}}
+    assert m._x_subnet(quote) == 64
+    reply = {"id": "3", "author": {"screen_name": "const_reborn"}, "text": "nice", "replying_to": {"screen_name": "TPN_Labs"}}
+    assert m._x_subnet(reply) == 65
+    both = {"id": "4", "author": {"screen_name": "const_reborn"}, "text": "@TPN_Labs and @b1m_ai both shipping"}
+    assert m._x_subnet(both) is None                                       # two subnets' accounts: none of them
+
+
+def test_the_feed_serves_the_subnets_x_accounts_to_the_bots_with_the_token():
+    from snmon.feed import NewsFeed
+    import aiohttp
+
+    async def go():
+        feed = NewsFeed(18795, "secret-token", host="127.0.0.1")
+        feed.accounts = lambda: {"tpn_labs": [65]}
+        await feed.start()
+        try:
+            async with aiohttp.ClientSession() as s:
+                async with s.get("http://127.0.0.1:18795/accounts") as r:
+                    assert r.status == 401                                  # no token
+                async with s.get("http://127.0.0.1:18795/accounts", headers={"Authorization": "Bearer secret-token"}) as r:
+                    d = await r.json()
+                    assert r.status == 200 and d["accounts"] == {"tpn_labs": [65]}
+        finally:
+            await feed.close()
+    asyncio.run(go())
+
+
 if __name__ == "__main__":
     n = 0
     for name, fn in list(globals().items()):

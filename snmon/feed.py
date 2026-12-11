@@ -17,6 +17,7 @@ important / category / why / judge: the news check (judge.py) — is it importan
 Only news detected after a bot connected is sent: a bot must never trade old news, so after a restart or an outage it
 starts from now. A comment line every 15 s keeps the connection open and lets the bot notice a dead one.
 GET /health (no token) → {"ok": true, "bots": <connected>}.
+GET /accounts (the token) → {"accounts": {handle: [netuid]}, "at": …}: the subnets' X accounts and their founders'.
 """
 from __future__ import annotations
 
@@ -44,6 +45,10 @@ class NewsFeed:
         self._clients: set[asyncio.Queue] = set()
         self._seq = 0
         self._runner: web.AppRunner | None = None
+        # → {handle lowercase: [netuid]}: every subnet's own X account and its founders' (set by the app once watched),
+        # served at /accounts so the bots know them without reading X profiles (11 Dec: fxtwitter said "User not
+        # found" for SN65's @TPN_Labs — const reposted it, the bot matched no subnet)
+        self.accounts = None
 
     @property
     def bots(self) -> int:
@@ -53,6 +58,7 @@ class NewsFeed:
         app = web.Application()
         app.router.add_get("/news", self._stream)
         app.router.add_get("/health", self._health)
+        app.router.add_get("/accounts", self._accounts)
         self._runner = web.AppRunner(app, access_log=None, shutdown_timeout=2)
         await self._runner.setup()
         await web.TCPSite(self._runner, self.host, self.port).start()
@@ -82,6 +88,15 @@ class NewsFeed:
         got = request.headers.get("Authorization", "")
         got = got[7:] if got.startswith("Bearer ") else request.query.get("token", "")
         return bool(self.token) and hmac.compare_digest(got.encode(), self.token.encode())
+
+    async def _accounts(self, request: web.Request) -> web.Response:
+        if not self._authorised(request):
+            return web.Response(status=401, text="bad token")
+        try:
+            accounts = self.accounts() if self.accounts is not None else {}
+        except Exception:
+            accounts = {}
+        return web.json_response({"accounts": accounts, "at": time.time()})
 
     async def _health(self, request: web.Request) -> web.Response:
         return web.json_response({"ok": True, "bots": self.bots})
