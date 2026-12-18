@@ -14,6 +14,8 @@ that is how subnet owners are set up in their own channels — plus server-wide 
 Real time: messages arrive over the gateway (MESSAGE_CREATE, or PASSIVE_UPDATE for large guilds
 followed by a REST fetch). A light sweep of channel last-message ids every 20s catches anything
 the gateway didn't deliver. After a restart, messages from the last 30 minutes are caught up.
+const starting to type in a subnet's channel (TYPING_START, the guild subscription asks for typing) goes to the trading
+bots at once as a "typing" event — no card.
 
 Each card shows the subnet's price at the time of the post, then is edited at +5m / +15m / +1h
 with the market's reaction.
@@ -270,7 +272,30 @@ class NewsMonitor:
                 ch = self.channels.get(c.get("id"))
                 if ch and int(c.get("last_message_id") or 0) > ch.last_id:
                     asyncio.create_task(self._fetch(ch))
+        elif t == "TYPING_START":
+            self.stats[t] = self.stats.get(t, 0) + 1        # anyone's: shows the server sends typing at all
+            self._typing(d)
         return None
+
+    def _typing(self, d: dict) -> None:
+        """const started typing in a subnet's channel: to the bots at once, before his message exists — they buy on it (the
+        user's rule, 18 Dec). Discord sends TYPING_START again every ~10 s while he types: each one goes (the bots buy on the
+        first and wait for his post while the next ones come). Only const, by his user id, and only where every message of
+        his is news (not his chat channels, NEWS_CONST_CHAT_NETUIDS). No card: his message makes one when it lands."""
+        if d.get("user_id") not in self.const_ids:
+            return
+        ch = self.channels.get(d.get("channel_id"))
+        if ch is None or ch.netuid in self.const_chat:
+            return
+        self.stats["const_typing"] = self.stats.get("const_typing", 0) + 1
+        print(fmt.dim(f"{datetime.now().strftime('%H:%M:%S.%f')[:-3]} ⌨️  const is typing in #{ch.name}"))
+        self._publish(ch.netuid, "typing", "const", f"discord #{ch.name}", "",
+                      f"https://discord.com/channels/{self.guild_id}/{ch.id}",
+                      float(d.get("timestamp") or time.time()),
+                      # not "important": there is no post yet — a bot without the typing rule (older code: the user's other
+                      # machine until it pulls) must not take this for his post and buy it as a const trade with no wait
+                      # for the post; the typing rule itself goes by the kind
+                      Verdict(False, "const", "const is typing in the subnet's channel (no message yet)", "const"))
 
     async def _sweep_loop(self) -> None:
         """Safety net: one request lists every channel's last message id; fetch where it moved."""

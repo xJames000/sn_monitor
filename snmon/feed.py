@@ -9,7 +9,9 @@ Discord card goes out — as one Server-Sent Event:
            "price": 20000000}
 
 kind: announcement (@everyone) · team (a team / staff update) · x_team (an X post shared by the team) ·
-      x_other (an X post shared by anyone else) · x_account (a post by a watched X account, e.g. const)
+      x_other (an X post shared by anyone else) · x_account (a post by a watched X account, e.g. const) ·
+      typing (const started typing in the subnet's channel — no text yet; sent again every ~10 s while he types, so the
+      bots can buy before his message lands: the user's rule, 18 Dec)
 price: the subnet's price (rao per alpha) when the news was seen.
 important / category / why / judge: the news check (judge.py) — is it important news (a launch, funding, revenue, a
       partnership …)? judge: "ai" (Claude) or "rules" (keywords). Absent when the monitor has no judge.

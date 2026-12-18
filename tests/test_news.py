@@ -536,6 +536,31 @@ def test_consts_posts_are_always_important_without_asking_the_ai_and_go_to_the_b
 
 
 
+def test_const_typing_in_a_subnets_channel_goes_to_the_bots_at_once():
+    # the user's rule, 18 Dec: the bots buy when const STARTS typing in a subnet's channel, not when his message lands
+    m = nm()
+    m.const_ids, m.const_chat = {CONST}, {3, 120}
+    m.channels = {"C78": CH, "C120": Channel("C120", "120・affine", 120), "C0": Channel("C0", "0・root", 0)}
+    m.news_feed = _Feed()
+
+    def typing(user, channel="C78", ts=1797604536):
+        return {"guild_id": "G", "channel_id": channel, "user_id": user, "timestamp": ts, "member": {"roles": []}}
+    m._on_event("TYPING_START", typing(CONST))
+    ev = m.news_feed.events
+    assert len(ev) == 1 and ev[0]["kind"] == "typing" and ev[0]["who"] == "const" and ev[0]["netuid"] == 78
+    # not "important": an older bot must not take it for his post (it would buy with no wait for the post)
+    assert ev[0]["important"] is False and ev[0]["judge"] == "const" and ev[0]["text"] == ""
+    assert ev[0]["posted"] == 1797604536 and ev[0]["price"] == 3_340_000 and ev[0]["url"].endswith("/G/C78")
+    m._on_event("TYPING_START", typing(CONST, ts=1797604546))         # still typing, ~10 s later: sent again
+    assert len(ev) == 2 and ev[1]["posted"] == 1797604546
+    m._on_event("TYPING_START", typing("SAM"))                        # anyone else: nothing
+    m._on_event("TYPING_START", typing(CONST, "C120"))                # his chat channel: nothing
+    m._on_event("TYPING_START", typing(CONST, "C999"))                # not a subnet's channel: nothing
+    m._on_event("TYPING_START", {**typing(CONST), "guild_id": "OTHER"})   # another server: nothing
+    assert len(ev) == 2
+    assert m.stats["TYPING_START"] == 5 and m.stats["const_typing"] == 2   # the status line shows both
+
+
 def test_a_post_by_the_subnets_own_x_account_is_judged_by_the_ai_unless_the_owner_rule_is_on():
     # 22 Oct: @TargonCompute (SN4) quoted a post about exploits — judged "not important"; then 52, 100, 50 and 200 τ
     # were staked into SN4 → the owner's posts were made always important; 23 Oct the user turned that off: the AI judges
